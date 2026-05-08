@@ -41,7 +41,11 @@ def train_STAGATE(adata, hidden_dims=[512, 30], alpha=0, n_epochs=500, lr=0.0001
     save_loss
         If True, the training loss is saved in adata.uns['STAGATE_loss'].
     save_reconstrction
-        If True, the reconstructed expression profiles are saved in adata.layers['STAGATE_ReX'].
+        If True, the reconstructed expression profiles are saved in
+        adata.layers['STAGATE_ReX'] when all genes are used. When STAGATE is
+        trained on a gene subset, they are saved in adata.obsm['STAGATE_ReX']
+        and the corresponding gene names are saved in
+        adata.uns['STAGATE_ReX_var_names'].
 
     Returns
     -------
@@ -105,7 +109,18 @@ def train_STAGATE(adata, hidden_dims=[512, 30], alpha=0, n_epochs=500, lr=0.0001
     if save_reconstrction:
         ReX = pd.DataFrame(ReX, index=X.index, columns=X.columns)
         ReX[ReX<0] = 0
-        adata.layers['STAGATE_ReX'] = ReX.values
+        adata.uns['STAGATE_ReX_var_names'] = np.asarray(ReX.columns, dtype=str)
+        if ReX.shape[1] == adata.n_vars and np.array_equal(
+            np.asarray(ReX.columns, dtype=str),
+            np.asarray(adata.var_names, dtype=str),
+        ):
+            adata.layers['STAGATE_ReX'] = ReX.values
+            if 'STAGATE_ReX' in adata.obsm:
+                del adata.obsm['STAGATE_ReX']
+        else:
+            adata.obsm['STAGATE_ReX'] = ReX.values
+            if 'STAGATE_ReX' in adata.layers:
+                del adata.layers['STAGATE_ReX']
     return adata
 
 
